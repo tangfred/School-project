@@ -1,0 +1,89 @@
+# ---- Installation des packages ----
+install.packages("questionr")
+install.packages("dplyr")
+install.packages("forcats")
+install.packages("writexl")
+
+# ---- Chargement des packages ----
+library(questionr)
+library(dplyr)
+library(forcats)
+library(writexl)
+
+# ---- Import des données ----
+anes <- read.csv2("ANES Data.csv")
+
+# ---- Exclusion des non-réponses (9 = NA dans le codebook) ----
+anes <- filter(anes, P05 != 9 & P07 != 9 & P25 != 9)
+
+# ---- Recodages ----
+
+# 1. Vote par correspondance (P07) - Échelle de 1 à 7
+anes$VoteParCorrespondance <- as.factor(anes$P07)
+anes$VoteParCorrespondance <- fct_recode(anes$VoteParCorrespondance,
+                                         "Favorable" = "1",
+                                         "Favorable" = "2",
+                                         "Favorable" = "3",
+                                         "Neutre"    = "4",
+                                         "Opposé·e"  = "5",
+                                         "Opposé·e"  = "6",
+                                         "Opposé·e"  = "7")
+
+# 2. Confiance dans le décompte (P05) - Échelle de 1 à 5
+anes$ConfianceDecompte <- as.factor(anes$P05)
+anes$ConfianceDecompte <- fct_recode(anes$ConfianceDecompte,
+                                     "Votes seront bien comptés" = "1",
+                                     "Votes seront bien comptés" = "2",
+                                     "Ne sait pas / Neutre"      = "3",
+                                     "Votes seront mal comptés"  = "4",
+                                     "Votes seront mal comptés"  = "5")
+
+# 3. Satisfaction démocratique (P25) - Modalités 1, 2, 4, 5
+anes$SatisfactionDemocratie <- as.factor(anes$P25)
+anes$SatisfactionDemocratie <- fct_recode(anes$SatisfactionDemocratie,
+                                          "Très satisfait·e"              = "1",
+                                          "Assez satisfait·e"             = "2",
+                                          "Pas satisfait·e / Pas du tout" = "4",
+                                          "Pas satisfait·e / Pas du tout" = "5")
+
+
+
+
+# ---- Analyses ----
+
+# Tableau 1 : VoteParCorrespondance x ConfianceDecompte
+# tri croisé en % par ligne avec pondération, arrondi à 1 décimale
+tableau1 <- as.data.frame.matrix(
+  round(rprop(wtd.table(anes$VoteParCorrespondance,
+                        anes$ConfianceDecompte, weights = anes$WEIGHT)), 1))
+tableau1 <- cbind("Vote_Correspondance" = rownames(tableau1), tableau1)
+
+# Khi² — Tableau 1
+chisq.test(wtd.table(anes$VoteParCorrespondance, anes$ConfianceDecompte,
+                     weights = anes$WEIGHT, normwt = TRUE))
+
+# V de Cramer — Tableau 1
+cramer.v(wtd.table(anes$VoteParCorrespondance, anes$ConfianceDecompte,
+                   weights = anes$WEIGHT, normwt = TRUE))
+
+# Tableau 2 : VoteParCorrespondance x SatisfactionDemocratie
+# tri croisé en % par ligne avec pondération, arrondi à 1 décimale
+tableau2 <- as.data.frame.matrix(
+  round(rprop(wtd.table(anes$VoteParCorrespondance,
+                        anes$SatisfactionDemocratie, weights = anes$WEIGHT)), 1))
+tableau2 <- cbind("Vote_Correspondance" = rownames(tableau2), tableau2)
+
+# Khi² — Tableau 2
+chisq.test(wtd.table(anes$VoteParCorrespondance, anes$SatisfactionDemocratie,
+                     weights = anes$WEIGHT, normwt = TRUE))
+
+# V de Cramer — Tableau 2
+cramer.v(wtd.table(anes$VoteParCorrespondance, anes$SatisfactionDemocratie,
+                   weights = anes$WEIGHT, normwt = TRUE))
+
+# ---- Export Excel ----
+write_xlsx(list(
+  "Correspondance_Confiance" = tableau1,
+  "Correspondance_Satisfact" = tableau2),
+  "tableaux_anes_sansA02.xlsx")
+
